@@ -1,10 +1,8 @@
-version: "3"
-
 volumes:
   ckan_storage:
   pg_data:
   solr_data:
-  minio-data:
+  localstack-data:
 
 services:
   ckan-dev:
@@ -30,6 +28,10 @@ services:
       - ./ckan/src:/srv/app/src_extensions
       - ./ckan/src/shared/public:/shared/public
       - ./ckan/src/shared/templates:/shared/templates
+    extra_hosts:
+      # Same hostname as the browser uses for presigned S3 URLs; inside this
+      # container it must point at the Docker host, where 4566 is published.
+      - "localhost.localstack.cloud:host-gateway"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost:5000"]
@@ -79,16 +81,14 @@ services:
     healthcheck:
       test: ["CMD", "redis-cli", "-e", "QUIT"]
 
-  minio:
-    image: quay.io/minio/minio
-    container_name: minio
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: localstack
     restart: unless-stopped
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "4566:4566"
     environment:
-      MINIO_ACCESS_KEY: your-access-key
-      MINIO_SECRET_KEY: your-secret-key
+      SERVICES: s3
     volumes:
-      - minio-data:/data
-    command: server /data
+      - localstack-data:/var/lib/localstack
+      - ./localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh
